@@ -1,0 +1,44 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>APK SISWA - Ujian MI</title>
+<style>body{font-family:Arial;max-width:700px;margin:auto;padding:12px;background:#eef2f7}.card{background:#fff;padding:16px;border-radius:16px;margin:10px 0}input,select{width:100%;padding:12px;margin:6px 0;border:1px solid #ddd;border-radius:10px}button{width:100%;padding:14px;border:0;border-radius:12px;font-weight:800}.hijau{background:#059669;color:#fff}.biru{background:#2563eb;color:#fff}.abu{background:#e5e7eb}.kop{text-align:center;border-bottom:2px dashed #ddd;padding-bottom:10px}.kop img{width:70px;border-radius:50%}.timer{background:#dc2626;color:#fff;padding:12px;border-radius:12px;display:flex;justify-content:space-between;font-weight:800;position:sticky;top:0}.prog{height:10px;background:#e5e7eb;border-radius:20px;overflow:hidden;margin:10px 0}.prog div{height:100%;background:#059669}.pal{display:flex;flex-wrap:wrap;gap:6px}.pal button{width:38px;height:38px;padding:0;border-radius:8px;background:#e5e7eb}.pal button.isi{background:#059669;color:#fff}label.pil{display:flex;gap:10px;padding:12px;background:#f8fafc;margin:6px 0;border-radius:12px;border:2px solid #eef2f7;direction:ltr;text-align:left;align-items:center}label.pil input{width:auto;margin:0}label.pil.terpilih{background:#dcfce7;border-color:#059669}</style></head>
+<body><h2 style="text-align:center">🧒 APK SISWA - UJIAN MI</h2>
+<div class="card"><div class="kop"><img id="logoS"><h2 id="kopNama">MI ...</h2><p>Ujian Online - HP / Komputer</p></div>
+<div id="login"><label>Nama Lengkap *</label><input id="sNama" placeholder="Nama Lengkap"><label>NISN (10 angka) *</label><input id="sNisn" placeholder="NISN" inputmode="numeric"><label>Kelas</label><select id="sKelas"><option>IV-A</option><option>IV-B</option><option>IV-C</option><option>V-A</option><option>V-B</option><option>V-C</option><option>VI-A</option><option>VI-B</option><option>VI-C</option></select>
+<label>Kode Ujian dari Guru *</label><input id="sKode" placeholder="Scan QR dari Guru, otomatis keisi"><button class="hijau" onclick="mulai()">MULAI UJIAN →</button><p style="font-size:12px;text-align:center">Scan QR dari Guru, kode sudah keisi sendiri!</p></div>
+<div id="area"></div>
+<p style="text-align:center;font-size:11px;color:#999"><a href="#" onclick="bukaSetup();return false;" style="color:#999">⚙️ Pengaturan Guru (Khusus Guru)</a></p>
+</div>
+<div class="card" id="boxCfg" style="display:none"><h3>⚙️ Pengaturan Sekolah - KHUSUS GURU, BUKAN SISWA</h3>
+<input id="cfgSheet" placeholder="Paste Link Web App Google Sheet dari Guru disini">
+<input id="cfgMadrasah" placeholder="Nama MI">
+<button class="hijau" onclick="simpan()">SIMPAN KONEKSI</button><p id="st" style="font-size:12px"></p><button class="abu" onclick="document.getElementById('boxCfg').style.display='none'">TUTUP</button></div>
+<script>
+let CFG=JSON.parse(localStorage.getItem("CFG_SISWA")||"{}");
+function bukaSetup(){let p=prompt("Masukkan PIN Guru (1234) untuk buka Pengaturan:");if(p=="1234"){document.getElementById('boxCfg').style.display='block';window.scrollTo(0,document.body.scrollHeight);}else if(p!=null){alert("PIN salah! Ini hanya untuk Guru.");}}
+function simpan(){CFG={sheet:cfgSheet.value,madrasah:cfgMadrasah.value};localStorage.setItem("CFG_SISWA",JSON.stringify(CFG));st.innerText="✅ Tersambung ke: "+CFG.madrasah;kopNama.innerText=CFG.madrasah||"MI ...";document.getElementById('boxCfg').style.display='none';alert("Tersimpan! Siswa tidak akan melihat ini lagi.");}
+if(CFG.sheet){cfgSheet.value=CFG.sheet;cfgMadrasah.value=CFG.madrasah||"";kopNama.innerText=CFG.madrasah||"MI ...";}
+let params=new URLSearchParams(location.search);
+let kodeDariQR=params.get('kode')||params.get('code');
+if(kodeDariQR){setTimeout(()=>{document.getElementById('sKode').value=kodeDariQR.toUpperCase();},300);}
+let sheetDariQR=params.get('sheet');
+if(sheetDariQR){CFG.sheet=decodeURIComponent(sheetDariQR);if(!CFG.madrasah)CFG.madrasah="MI";localStorage.setItem("CFG_SISWA",JSON.stringify(CFG));}
+let cur=null,sisa=0,timerInt=null,idx=0,jawaban={};
+async function mulai(){
+ if(!sNama.value.trim()||!sNisn.value.trim()||!sKode.value.trim())return alert("Nama, NISN, Kode WAJIB diisi!");
+ if(sNisn.value.trim().length<9)return alert("NISN kurang lengkap!");
+ if(!CFG.sheet)return alert("Belum tersambung! Minta Guru buka Pengaturan Guru di bawah, isi Link Sheet dulu!");
+ let res=await fetch(CFG.sheet+"?kode="+sKode.value.trim().toUpperCase()).then(r=>r.json()).catch(()=>null);
+ if(!res||res.error)return alert("Kode tidak ditemukan!");
+ cur=res;sisa=(parseInt(cur.durasi)||90)*60;idx=0;jawaban={};login.style.display='none';
+ timerInt=setInterval(()=>{sisa--;let m=Math.floor(sisa/60),d=sisa%60;let el=document.getElementById('timer');if(el)el.innerText=`⏰ ${m}:${d<10?'0':''}${d}`;if(sisa<=0){clearInterval(timerInt);kumpul(true);}},1000);
+ render();
+}
+function render(){
+ let total=cur.soals.length,dijawab=Object.keys(jawaban).length, persen=Math.round(dijawab/total*100);
+ let belum=[];cur.soals.forEach((s,i)=>{if(!jawaban[i])belum.push(i+1);});
+ area.innerHTML=`<div class="timer"><span>⏰ <span id="timer"></span> • ${cur.mapel}</span><span>Soal ${idx+1}/${total}</span></div><div class="prog"><div style="width:${persen}%"></div></div><p style="font-size:12px">Dijawab: ${dijawab}/${total} • ${cur.judul} • Guru: ${cur.guru}</p><div class="pal">${cur.soals.map((s,i)=>`<button class="${jawaban[i]?'isi':''}" onclick="idx=${i};render()">${i+1}</button>`).join('')}</div>${belum.length?`<div style="background:#fef3c7;padding:10px;border-radius:10px;font-size:13px">⚠️ Belum dijawab: ${belum.slice(0,10).join(', ')} (${belum.length} soal)</div>`:``}<div style="border:1px solid #eee;padding:14px;border-radius:14px;margin:12px 0"><b>Soal ${idx+1}</b><p style="font-size:17px;margin:10px 0">${cur.soals[idx].soal}</p>${cur.soals[idx].gambar?`<img src="${cur.soals[idx].gambar}" style="max-width:100%;border-radius:10px">`:""}${['A','B','C','D'].map(k=>`<label class="pil ${jawaban[idx]==k?'terpilih':''}"><input type="radio" name="q" ${jawaban[idx]==k?'checked':''} onchange="jawab('${k}')"><b>${k}.</b> ${cur.soals[idx][k.toLowerCase()]}</label>`).join('')}</div><div style="display:flex;gap:8px"><button class="abu" onclick="idx>0&&(idx--,render())">← SEBELUMNYA</button><button class="biru" onclick="idx<cur.soals.length-1&&(idx++,render())">SELANJUTNYA →</button></div><button class="hijau" onclick="cek()">✅ KIRIM JAWABAN</button><p style="font-size:12px;text-align:center">${sNama.value} | ${sKelas.value} | NISN ${sNisn.value}</p>`;
+ let m=Math.floor(sisa/60),d=sisa%60;document.getElementById('timer').innerText=`${m}:${d<10?'0':''}${d}`;
+}
+function jawab(v){jawaban[idx]=v;render();}
+function cek(){let belum=cur.soals.filter((s,i)=>!jawaban[i]).length;if(belum>0){if(!confirm(`⚠️ Masih ada ${belum} soal belum dijawab! OK = tetap kirim, Cancel = cek lagi.`))return;}else{if(!confirm("Semua sudah dijawab. Yakin kirim?"))return;}kumpul(false);}
+async function kumpul(otomatis){clearInterval(timerInt);let data={type:"nilai",madrasah:CFG.madrasah,kode:cur.kode,nama:sNama.value,kelas:sKelas.value,nisn:sNisn.value,mapel:cur.mapel,jawaban};let r=await fetch(CFG.sheet,{method:"POST",body:JSON.stringify(data)}).then(r=>r.text()).catch(()=> "OK");if(r=="SUDAH")return alert("NISN ini sudah mengerjakan!");area.innerHTML=`<h1 style="text-align:center">✅ JAWABAN TERKIRIM KE GURU</h1><p style="text-align:center">${sNama.value} | ${sKelas.value} | NISN ${sNisn.value}<br>Nilai akan muncul di Google Sheet Guru.<br>${otomatis?"Waktu habis, otomatis terkirim.":"Terima kasih."}</p><button class="biru" onclick="location.reload()">SELESAI</button>`;}
+</script><p style="text-align:center;font-size:11px;color:#999;margin-top:20px">© 2026 APK Ujian - Dibuat oleh Khang Popo</p></body></html>
